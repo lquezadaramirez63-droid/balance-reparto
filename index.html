@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Balance & Reparto CLP</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea {
+      user-select: text;
+    }
+    body {
+      margin: 0;
+      padding-top: 64px;
+      background-color: #ecfdf5;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #064e3b;
+    }
+    .tab-btn.active {
+      background-color: #ffffff;
+      color: #065f46;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- Barra superior fija de 56px -->
+  <header class="fixed top-0 left-0 right-0 z-50 bg-emerald-800 text-white shadow-md px-3 flex items-center justify-between gap-2 h-[56px]">
+    <div class="flex items-center gap-1.5 shrink-0">
+      <span class="text-xl" aria-hidden="true">💵</span>
+      <span class="font-extrabold text-sm tracking-tight leading-none">
+        Balance<br><span class="text-emerald-200 text-[11px] font-semibold">CLP</span>
+      </span>
+    </div>
+
+    <nav aria-label="Navegación principal" class="flex bg-emerald-950/60 p-1 rounded-xl gap-1 flex-1 max-w-sm">
+      <button type="button" onclick="switchTab('balance')" id="tab-balance" class="tab-btn active flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition text-emerald-100">
+        📊 Balance
+      </button>
+      <button type="button" onclick="switchTab('registrar')" id="tab-registrar" class="tab-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition text-emerald-100">
+        ➕ Registrar
+      </button>
+      <button type="button" onclick="switchTab('historial')" id="tab-historial" class="tab-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition text-emerald-100">
+        📋 Historial
+      </button>
+    </nav>
+  </header>
+
+  <!-- Notificación flotante breve -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+    Guardado
+  </div>
+
+  <!-- ================= PESTAÑA 1: BALANCE, FONDO Y REPARTO ================= -->
+  <main id="view-balance" class="max-w-md mx-auto px-3 space-y-3">
+
+    <!-- 1. Tarjeta principal de Resumen -->
+    <section id="card-resumen" class="bg-emerald-700 text-white rounded-2xl p-4 shadow-sm transition-colors">
+      <div class="flex items-center justify-between mb-1">
+        <p class="text-[11px] uppercase tracking-wider font-extrabold text-white/85">Ganancia Neta (Ingresos - Reposición)</p>
+        <span id="badge-estado-neto" class="text-[11px] font-extrabold bg-white/20 px-2.5 py-0.5 rounded-full">En positivo</span>
+      </div>
+      <p id="valor-ganancia-neta" class="text-3xl font-black tracking-tight mb-3">$0</p>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="bg-black/20 rounded-xl p-2.5">
+          <p class="text-[10px] uppercase font-bold text-emerald-200">💰 Ganancias / Ingresos (+)</p>
+          <p id="valor-total-ganancias" class="text-base font-black text-white mt-0.5">$0</p>
+        </div>
+        <div class="bg-black/20 rounded-xl p-2.5">
+          <p class="text-[10px] uppercase font-bold text-rose-200">🛒 Reposiciones (-)</p>
+          <p id="valor-total-perdidas" class="text-base font-black text-white mt-0.5">$0</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Apartado destacado: Fondo (para vuelto) -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border-2 border-amber-300 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-extrabold text-sm text-amber-950">💵 Fondo (para vuelto)</h2>
+          <p class="text-[11px] text-amber-800/80">Dinero que queda en caja para dar vuelto</p>
+        </div>
+        <button type="button" onclick="limpiarFondo()" class="text-xs font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2.5 py-1.5 rounded-lg active:scale-95">
+          Limpiar
+        </button>
+      </div>
+
+      <div class="relative">
+        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xl font-black text-amber-700">$</span>
+        <input type="number" id="input-fondo" inputmode="numeric" placeholder="0" oninput="actualizarFondoManual(this.value)" class="w-full bg-amber-50/70 border-2 border-amber-300 focus:border-amber-500 rounded-xl pl-9 pr-3 py-2 text-2xl font-black text-amber-950 outline-none" />
+      </div>
+
+      <div class="grid grid-cols-4 gap-1.5">
+        <button type="button" onclick="sumarFondo(1000)" class="bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs py-2 rounded-lg active:scale-95">+$1.000</button>
+        <button type="button" onclick="sumarFondo(5000)" class="bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs py-2 rounded-lg active:scale-95">+$5.000</button>
+        <button type="button" onclick="sumarFondo(10000)" class="bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs py-2 rounded-lg active:scale-95">+$10.000</button>
+        <button type="button" onclick="sumarFondo(20000)" class="bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs py-2 rounded-lg active:scale-95">+$20.000</button>
+      </div>
+
+      <!-- Alerta cuando el fondo supera la ganancia neta -->
+      <div id="alerta-fondo-insuficiente" class="hidden bg-rose-50 border border-rose-300 text-rose-800 rounded-xl p-2.5 text-xs font-bold">
+        ⚠️ Falta ganancia neta para cubrir este fondo de vuelto (faltan <span id="monto-faltante-fondo">$0</span>). Dinero a repartir queda en $0.
+      </div>
+    </section>
+
+    <!-- 3. Tarjeta de Reparto -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-200/80 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="font-extrabold text-sm text-slate-900">🤝 Reparto de Ganancia</h2>
+          <p class="text-[11px] text-slate-500">Ganancia Neta − Fondo para vuelto</p>
+        </div>
+        <span id="badge-disponible-reparto" class="text-xs font-extrabold bg-emerald-100 text-emerald-900 px-2.5 py-1 rounded-lg shrink-0">
+          A repartir: $0
+        </span>
+      </div>
+
+      <!-- Selector rápido de personas -->
+      <div class="bg-emerald-50/70 rounded-xl p-3 border border-emerald-200/70">
+        <label for="input-personas" class="block text-xs font-bold text-emerald-950 mb-2">👥 ¿Entre cuántas personas se divide?</label>
+        <div class="grid grid-cols-6 gap-1.5">
+          <button type="button" onclick="setPersonas(1)" data-personas="1" class="btn-personas bg-white border border-emerald-200 text-emerald-900 font-extrabold text-xs py-2.5 rounded-lg active:scale-95">1</button>
+          <button type="button" onclick="setPersonas(2)" data-personas="2" class="btn-personas bg-emerald-700 text-white font-extrabold text-xs py-2.5 rounded-lg active:scale-95">2</button>
+          <button type="button" onclick="setPersonas(3)" data-personas="3" class="btn-personas bg-white border border-emerald-200 text-emerald-900 font-extrabold text-xs py-2.5 rounded-lg active:scale-95">3</button>
+          <button type="button" onclick="setPersonas(4)" data-personas="4" class="btn-personas bg-white border border-emerald-200 text-emerald-900 font-extrabold text-xs py-2.5 rounded-lg active:scale-95">4</button>
+          <button type="button" onclick="setPersonas(5)" data-personas="5" class="btn-personas bg-white border border-emerald-200 text-emerald-900 font-extrabold text-xs py-2.5 rounded-lg active:scale-95">5</button>
+          <input type="number" id="input-personas" min="1" max="100" value="2" inputmode="numeric" oninput="cambiarPersonasManual(this.value)" aria-label="Otro número de personas" class="w-full text-center bg-white border border-emerald-300 rounded-lg text-xs font-black text-emerald-950 outline-none focus:border-emerald-600" />
+        </div>
+      </div>
+
+      <!-- Resultado destacado por persona -->
+      <div id="caja-resultado-reparto" class="bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-3.5 text-center space-y-1.5">
+        <p class="text-[11px] uppercase tracking-wider font-extrabold text-emerald-800">Le toca a cada persona</p>
+        <p id="monto-por-persona" class="text-3xl font-black text-emerald-950">$0</p>
+        <p id="detalle-reparto" class="text-xs font-semibold text-emerald-800">Dividido entre 2 personas</p>
+        <div id="desglose-efectivo-reparto" class="flex flex-wrap justify-center gap-1 pt-1.5">
+          <!-- Billetes y monedas CLP sugeridos -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Cierre de jornada / Reiniciar movimientos -->
+    <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 space-y-2">
+      <button type="button" onclick="abrirPanelCierre()" id="btn-abrir-cierre" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs py-3 rounded-xl active:scale-98">
+        🔄 Cerrar jornada / Reiniciar movimientos
+      </button>
+
+      <!-- Confirmación inline sin alert/confirm -->
+      <div id="panel-confirmar-cierre" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-2">
+        <p class="text-xs font-bold text-rose-900">¿Cómo deseas cerrar la jornada actual?</p>
+        <div class="grid grid-cols-1 gap-1.5">
+          <button type="button" onclick="ejecutarCierreJornada(true)" class="w-full bg-emerald-700 text-white font-bold text-xs py-2.5 rounded-lg active:scale-98">
+            ✅ Limpiar movimientos y MANTENER el Fondo ($<span id="cierre-fondo-preview">0</span>)
+          </button>
+          <button type="button" onclick="ejecutarCierreJornada(false)" class="w-full bg-rose-600 text-white font-bold text-xs py-2.5 rounded-lg active:scale-98">
+            🗑️ Limpiar todo (Movimientos + Fondo en $0)
+          </button>
+          <button type="button" onclick="cerrarPanelCierre()" class="w-full bg-white border border-slate-300 text-slate-700 font-bold text-xs py-2 rounded-lg">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= PESTAÑA 2: REGISTRAR MOVIMIENTOS ================= -->
+  <main id="view-registrar" class="hidden max-w-md mx-auto px-3 space-y-3">
+
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-200/80 space-y-3.5">
+      <h2 class="font-extrabold text-sm text-slate-900">⚡ Nuevo movimiento en caja</h2>
+
+      <!-- Selector entre Ganancia y Compra de reposición -->
+      <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-xl">
+        <button type="button" id="tipo-ganancia" onclick="seleccionarTipo('ganancia')" class="py-3 px-2 rounded-lg font-extrabold text-xs transition bg-emerald-700 text-white shadow-xs">
+          💰 Ganancia / Ingreso (+)
+        </button>
+        <button type="button" id="tipo-perdida" onclick="seleccionarTipo('perdida')" class="py-3 px-2 rounded-lg font-extrabold text-xs transition text-slate-600">
+          🛒 Compra reposición (-)
+        </button>
+      </div>
+
+      <!-- Monto CLP + botones rápidos -->
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label for="reg-monto" class="text-xs font-bold text-slate-700">Monto en pesos (CLP)</label>
+          <button type="button" onclick="limpiarMontoRegistro()" class="text-xs font-bold text-slate-400 hover:text-rose-600">Limpiar</button>
+        </div>
+        <div class="relative">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xl font-black text-slate-400">$</span>
+          <input type="number" id="reg-monto" inputmode="numeric" placeholder="0" class="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-600 rounded-xl pl-9 pr-3 py-2.5 text-2xl font-black text-slate-900 outline-none" />
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 mt-2">
+          <button type="button" onclick="sumarMontoRegistro(1000)" class="bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold text-[11px] py-2 rounded-lg active:scale-95">+$1.000</button>
+          <button type="button" onclick="sumarMontoRegistro(2000)" class="bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold text-[11px] py-2 rounded-lg active:scale-95">+$2.000</button>
+          <button type="button" onclick="sumarMontoRegistro(5000)" class="bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold text-[11px] py-2 rounded-lg active:scale-95">+$5.000</button>
+          <button type="button" onclick="sumarMontoRegistro(10000)" class="bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold text-[11px] py-2 rounded-lg active:scale-95">+$10.000</button>
+          <button type="button" onclick="sumarMontoRegistro(20000)" class="bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold text-[11px] py-2 rounded-lg active:scale-95">+$20.000</button>
+        </div>
+      </div>
+
+      <!-- Título del movimiento + etiquetas sugeridas -->
+      <div>
+        <label for="reg-titulo" class="block text-xs font-bold text-slate-700 mb-1">Título del movimiento</label>
+        <input type="text" id="reg-titulo" placeholder="Ej: Ventas turno tarde, Compra frutillas, Crema y vasos..." class="w-full bg-slate-50 border-2 border-slate-200 focus:border-emerald-600 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-900 outline-none" />
+        <div id="chips-sugerencias" class="flex flex-wrap gap-1.5 mt-2">
+          <!-- Renderizado dinámico según tipo -->
+        </div>
+      </div>
+
+      <!-- Botón guardar -->
+      <button type="button" id="btn-guardar-movimiento" onclick="guardarMovimiento()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm py-3.5 rounded-xl shadow-md active:scale-98 flex items-center justify-center gap-2">
+        <span>✅</span>
+        <span>Guardar ganancia</span>
+      </button>
+    </section>
+
+    <!-- Últimos 3 movimientos para confirmación visual rápida -->
+    <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-extrabold text-xs text-slate-700 uppercase tracking-wider">Últimos registros</h3>
+        <button type="button" onclick="switchTab('historial')" class="text-xs font-bold text-emerald-700">Ver historial →</button>
+      </div>
+      <div id="lista-recientes-registro" class="space-y-2">
+        <!-- Renderizado por JS -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= PESTAÑA 3: HISTORIAL Y RESPALDO ================= -->
+  <main id="view-historial" class="hidden max-w-md mx-auto px-3 space-y-3">
+
+    <!-- Filtros rápidos -->
+    <section class="bg-white rounded-2xl p-2 shadow-sm border border-slate-200/80 grid grid-cols-3 gap-1.5">
+      <button type="button" onclick="setFiltroHistorial('todos')" id="filtro-todos" class="py-2 rounded-xl text-xs font-extrabold bg-emerald-800 text-white">
+        Todos
+      </button>
+      <button type="button" onclick="setFiltroHistorial('ganancia')" id="filtro-ganancia" class="py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100">
+        💰 Ganancias
+      </button>
+      <button type="button" onclick="setFiltroHistorial('perdida')" id="filtro-perdida" class="py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100">
+        🛒 Reposiciones
+      </button>
+    </section>
+
+    <!-- Lista cronológica -->
+    <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="font-extrabold text-sm text-slate-900">📋 Movimientos registrados</h2>
+        <span id="contador-movimientos" class="text-xs font-bold text-slate-400">0 registros</span>
+      </div>
+      <div id="lista-historial-completo" class="space-y-2">
+        <!-- Renderizado dinámico por JS -->
+      </div>
+    </section>
+
+    <!-- Respaldo de seguridad JSON -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+      <h2 class="font-extrabold text-sm text-slate-900">🛡️ Respaldo de seguridad</h2>
+      <p class="text-xs text-slate-500">Copia tus datos para guardarlos en WhatsApp o restaurarlos en otro teléfono.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="copiarRespaldo()" class="bg-slate-800 text-white font-bold text-xs py-2.5 rounded-xl active:scale-95">
+          📋 Copiar respaldo
+        </button>
+        <button type="button" onclick="toggleBoxRestaurar()" class="bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs py-2.5 rounded-xl active:scale-95">
+          📥 Restaurar código
+        </button>
+      </div>
+      <div id="box-restaurar" class="hidden pt-1 space-y-2">
+        <textarea id="input-respaldo" rows="3" placeholder="Pega aquí el código JSON guardado..." class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2 text-xs font-mono outline-none"></textarea>
+        <button type="button" onclick="aplicarRespaldo()" class="w-full bg-emerald-700 text-white font-bold text-xs py-2.5 rounded-xl active:scale-95">
+          Confirmar restauración
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'balance_reparto_clp_v3';
+    const DB_NAME = 'BalanceRepartoDB';
+    const STORE_NAME = 'estado';
+
+    const CHIPS_POR_TIPO = {
+      ganancia: ['Ventas del día', 'Ventas efectivo', 'Transferencias', 'Pedido especial'],
+      perdida: ['Compra frutillas', 'Crema y toppings', 'Vasos y cucharas', 'Insumos / Transporte']
+    };
+
+    let appState = {
+      movimientos: [],
+      fondoVuelto: 0,
+      personas: 2
+    };
+
+    let tipoActual = 'ganancia';
+    let filtroActual = 'todos';
+
+    function formatoCLP(valor) {
+      const signo = valor < 0 ? '-' : '';
+      return signo + '$' + Math.abs(Math.round(valor)).toLocaleString('es-CL');
+    }
+
+    function obtenerFechaHoraActual() {
+      const ahora = new Date();
+      const fecha = ahora.toLocaleDateString('es-CL');
+      const hora = ahora.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+      return `${fecha} · ${hora}`;
+    }
+
+    function mostrarToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 2000);
+    }
+
+    // --- PERSISTENCIA TRIPLE BLINDAJE (IndexedDB + localStorage + Cookies + window.name) ---
+    function abrirIDB() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) return resolve(null);
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function guardarEstado() {
+      const json = JSON.stringify(appState);
+
+      try { localStorage.setItem(STORAGE_KEY, json); } catch (e) {}
+      try { window.name = json; } catch (e) {}
+      try {
+        const exp = new Date(Date.now() + 315360000000).toUTCString();
+        document.cookie = `${STORAGE_KEY}=${encodeURIComponent(json)}; expires=${exp}; path=/; SameSite=Lax`;
+      } catch (e) {}
+
+      const db = await abrirIDB();
+      if (db) {
+        try {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(json, STORAGE_KEY);
+        } catch (e) {}
+      }
+    }
+
+    async function cargarEstado() {
+      let raw = null;
+
+      const db = await abrirIDB();
+      if (db) {
+        raw = await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get(STORAGE_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (e) {
+            resolve(null);
+          }
+        });
+      }
+
+      if (!raw) {
+        try { raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('balance_reparto_clp_v2'); } catch (e) {}
+      }
+
+      if (!raw) {
+        try {
+          const match = document.cookie.match(new RegExp('(^| )' + STORAGE_KEY + '=([^;]+)'));
+          if (match) raw = decodeURIComponent(match[2]);
+        } catch (e) {}
+      }
+
+      if (!raw && window.name && window.name.startsWith('{')) {
+        raw = window.name;
+      }
+
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.movimientos)) {
+            appState.movimientos = parsed.movimientos.map((m) => ({
+              ...m,
+              titulo: m.titulo || m.concepto || (m.tipo === 'ganancia' ? 'Ganancia' : 'Reposición')
+            }));
+          }
+          if (typeof parsed.fondoVuelto === 'number' && parsed.fondoVuelto >= 0) appState.fondoVuelto = parsed.fondoVuelto;
+          if (typeof parsed.personas === 'number' && parsed.personas >= 1) appState.personas = parsed.personas;
+        } catch (e) {}
+      }
+
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(() => {});
+      }
+
+      document.getElementById('input-fondo').value = appState.fondoVuelto > 0 ? appState.fondoVuelto : '';
+      document.getElementById('input-personas').value = appState.personas;
+      seleccionarTipo('ganancia');
+      renderTodo();
+    }
+
+    // --- NAVEGACIÓN ENTRE PESTAÑAS ---
+    function switchTab(tab) {
+      ['balance', 'registrar', 'historial'].forEach((t) => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+      });
+      renderTodo();
+    }
+
+    // --- CÁLCULOS DE BALANCE, FONDO Y REPARTO ---
+    function calcularTotales() {
+      let ganancias = 0;
+      let perdidas = 0;
+      for (const m of appState.movimientos) {
+        if (m.tipo === 'ganancia') {
+          ganancias += m.monto;
+        } else {
+          perdidas += m.monto;
+        }
+      }
+      return {
+        ganancias,
+        perdidas,
+        neta: ganancias - perdidas
+      };
+    }
+
+    function calcularDesgloseCLP(monto) {
+      const denominaciones = [20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10];
+      let restante = Math.round(monto);
+      const resultado = [];
+      for (const d of denominaciones) {
+        const cant = Math.floor(restante / d);
+        if (cant > 0) {
+          resultado.push({ valor: d, cantidad: cant });
+          restante -= cant * d;
+        }
+      }
+      return resultado;
+    }
+
+    function renderBalance() {
+      const { ganancias, perdidas, neta } = calcularTotales();
+
+      document.getElementById('valor-total-ganancias').textContent = formatoCLP(ganancias);
+      document.getElementById('valor-total-perdidas').textContent = formatoCLP(perdidas);
+      document.getElementById('valor-ganancia-neta').textContent = formatoCLP(neta);
+
+      const cardResumen = document.getElementById('card-resumen');
+      const badge = document.getElementById('badge-estado-neto');
+
+      if (neta > 0) {
+        cardResumen.className = 'bg-emerald-700 text-white rounded-2xl p-4 shadow-sm transition-colors';
+        badge.textContent = 'En positivo';
+      } else if (neta < 0) {
+        cardResumen.className = 'bg-rose-700 text-white rounded-2xl p-4 shadow-sm transition-colors';
+        badge.textContent = 'Saldo negativo';
+      } else {
+        cardResumen.className = 'bg-slate-700 text-white rounded-2xl p-4 shadow-sm transition-colors';
+        badge.textContent = 'En $0';
+      }
+
+      // Cálculo de Fondo para vuelto y Dinero disponible a repartir
+      const fondo = Math.max(0, appState.fondoVuelto);
+      const alertaFondo = document.getElementById('alerta-fondo-insuficiente');
+
+      if (fondo > 0 && fondo > neta) {
+        const faltante = fondo - neta;
+        document.getElementById('monto-faltante-fondo').textContent = formatoCLP(faltante);
+        alertaFondo.classList.remove('hidden');
+      } else {
+        alertaFondo.classList.add('hidden');
+      }
+
+      const disponible = Math.max(0, neta - fondo);
+      const personas = Math.max(1, appState.personas);
+      const porPersona = Math.round(disponible / personas);
+
+      document.getElementById('badge-disponible-reparto').textContent = `A repartir: ${formatoCLP(disponible)}`;
+      document.getElementById('monto-por-persona').textContent = formatoCLP(porPersona);
+      document.getElementById('detalle-reparto').textContent = personas === 1
+        ? `1 persona (${formatoCLP(disponible)} completo)`
+        : `${formatoCLP(disponible)} dividido entre ${personas} personas`;
+
+      // Botones activos de personas
+      document.querySelectorAll('.btn-personas').forEach((btn) => {
+        const val = parseInt(btn.dataset.personas, 10);
+        if (val === appState.personas) {
+          btn.className = 'btn-personas bg-emerald-700 text-white font-extrabold text-xs py-2.5 rounded-lg active:scale-95';
+        } else {
+          btn.className = 'btn-personas bg-white border border-emerald-200 text-emerald-900 font-extrabold text-xs py-2.5 rounded-lg active:scale-95';
+        }
+      });
+
+      const cajaReparto = document.getElementById('caja-resultado-reparto');
+      const desgloseDiv = document.getElementById('desglose-efectivo-reparto');
+
+      if (disponible <= 0) {
+        cajaReparto.className = 'bg-slate-50 border-2 border-slate-200 rounded-2xl p-3.5 text-center space-y-1.5';
+        document.getElementById('monto-por-persona').className = 'text-3xl font-black text-slate-500';
+        desgloseDiv.innerHTML = '<span class="text-[11px] text-slate-400">Sin saldo disponible para repartir después del fondo.</span>';
+      } else {
+        cajaReparto.className = 'bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-3.5 text-center space-y-1.5';
+        document.getElementById('monto-por-persona').className = 'text-3xl font-black text-emerald-950';
+        const piezas = calcularDesgloseCLP(porPersona);
+        if (piezas.length > 0) {
+          desgloseDiv.innerHTML = piezas.map((p) => `
+            <span class="bg-emerald-700 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">
+              ${p.cantidad}x ${formatoCLP(p.valor)}
+            </span>
+          `).join('');
+        } else {
+          desgloseDiv.innerHTML = '';
+        }
+      }
+    }
+
+    // --- GESTIÓN DEL FONDO PARA VUELTO ---
+    async function sumarFondo(valor) {
+      appState.fondoVuelto = Math.max(0, (appState.fondoVuelto || 0) + valor);
+      document.getElementById('input-fondo').value = appState.fondoVuelto;
+      await guardarEstado();
+      renderBalance();
+    }
+
+    async function actualizarFondoManual(val) {
+      const num = parseInt(val, 10);
+      appState.fondoVuelto = isNaN(num) || num < 0 ? 0 : num;
+      await guardarEstado();
+      renderBalance();
+    }
+
+    async function limpiarFondo() {
+      appState.fondoVuelto = 0;
+      document.getElementById('input-fondo').value = '';
+      await guardarEstado();
+      renderBalance();
+      mostrarToast('Fondo reiniciado a $0');
+    }
+
+    // --- GESTIÓN DE PERSONAS ---
+    async function setPersonas(cant) {
+      appState.personas = Math.max(1, cant);
+      document.getElementById('input-personas').value = appState.personas;
+      await guardarEstado();
+      renderBalance();
+    }
+
+    async function cambiarPersonasManual(val) {
+      const num = parseInt(val, 10);
+      appState.personas = isNaN(num) || num < 1 ? 1 : Math.min(100, num);
+      await guardarEstado();
+      renderBalance();
+    }
+
+    // --- CIERRE DE JORNADA ---
+    function abrirPanelCierre() {
+      document.getElementById('cierre-fondo-preview').textContent = Math.round(appState.fondoVuelto).toLocaleString('es-CL');
+      document.getElementById('panel-confirmar-cierre').classList.remove('hidden');
+    }
+
+    function cerrarPanelCierre() {
+      document.getElementById('panel-confirmar-cierre').classList.add('hidden');
+    }
+
+    async function ejecutarCierreJornada(mantenerFondo) {
+      appState.movimientos = [];
+      if (!mantenerFondo) {
+        appState.fondoVuelto = 0;
+        document.getElementById('input-fondo').value = '';
+      }
+      cerrarPanelCierre();
+      await guardarEstado();
+      renderTodo();
+      mostrarToast(mantenerFondo ? '✅ Jornada cerrada (Fondo mantenido)' : '🔄 Jornada y fondo reiniciados');
+    }
+
+    // --- PESTAÑA 2: REGISTRAR MOVIMIENTOS ---
+    function seleccionarTipo(tipo) {
+      tipoActual = tipo;
+      const btnG = document.getElementById('tipo-ganancia');
+      const btnP = document.getElementById('tipo-perdida');
+      const btnGuardar = document.getElementById('btn-guardar-movimiento');
+
+      if (tipo === 'ganancia') {
+        btnG.className = 'py-3 px-2 rounded-lg font-extrabold text-xs transition bg-emerald-700 text-white shadow-xs';
+        btnP.className = 'py-3 px-2 rounded-lg font-extrabold text-xs transition text-slate-600';
+        btnGuardar.className = 'w-full bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm py-3.5 rounded-xl shadow-md active:scale-98 flex items-center justify-center gap-2';
+        btnGuardar.innerHTML = '<span>✅</span><span>Guardar ganancia</span>';
+      } else {
+        btnG.className = 'py-3 px-2 rounded-lg font-extrabold text-xs transition text-slate-600';
+        btnP.className = 'py-3 px-2 rounded-lg font-extrabold text-xs transition bg-rose-600 text-white shadow-xs';
+        btnGuardar.className = 'w-full bg-rose-600 hover:bg-rose-700 text-white font-black text-sm py-3.5 rounded-xl shadow-md active:scale-98 flex items-center justify-center gap-2';
+        btnGuardar.innerHTML = '<span>🛒</span><span>Guardar compra de reposición</span>';
+      }
+
+      const chipsDiv = document.getElementById('chips-sugerencias');
+      chipsDiv.innerHTML = CHIPS_POR_TIPO[tipo].map((texto) => `
+        <button type="button" onclick="usarChip('${texto}')" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full active:scale-95">
+          ${texto}
+        </button>
+      `).join('');
+    }
+
+    function usarChip(texto) {
+      document.getElementById('reg-titulo').value = texto;
+    }
+
+    function sumarMontoRegistro(valor) {
+      const input = document.getElementById('reg-monto');
+      const actual = parseInt(input.value, 10) || 0;
+      input.value = actual + valor;
+    }
+
+    function limpiarMontoRegistro() {
+      document.getElementById('reg-monto').value = '';
+    }
+
+    async function guardarMovimiento() {
+      const monto = parseInt(document.getElementById('reg-monto').value, 10);
+      const tituloRaw = document.getElementById('reg-titulo').value.trim();
+
+      if (!monto || monto <= 0) {
+        mostrarToast('Ingresa un monto válido en CLP');
+        return;
+      }
+
+      const titulo = tituloRaw || (tipoActual === 'ganancia' ? 'Ganancia' : 'Compra de reposición');
+
+      appState.movimientos.unshift({
+        id: Date.now(),
+        tipo: tipoActual,
+        monto,
+        titulo,
+        fecha: obtenerFechaHoraActual()
+      });
+
+      document.getElementById('reg-monto').value = '';
+      document.getElementById('reg-titulo').value = '';
+
+      await guardarEstado();
+      renderTodo();
+      mostrarToast(tipoActual === 'ganancia' ? '💰 Ganancia guardada' : '🛒 Reposición guardada');
+    }
+
+    // --- PESTAÑA 3: HISTORIAL Y RESPALDO ---
+    function crearTarjetaMovimientoHTML(m, permitirEliminar = true) {
+      const esGanancia = m.tipo === 'ganancia';
+      const badgeClass = esGanancia ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800';
+      const badgeText = esGanancia ? '💰 Ganancia' : '🛒 Reposición';
+      const montoClass = esGanancia ? 'text-emerald-700' : 'text-rose-700';
+      const signo = esGanancia ? '+' : '-';
+      const tituloMostrar = m.titulo || m.concepto || (esGanancia ? 'Ganancia' : 'Reposición');
+
+      return `
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeClass}">${badgeText}</span>
+              <span class="text-[11px] font-semibold text-slate-400">${m.fecha}</span>
+            </div>
+            <p class="text-sm font-extrabold text-slate-900 truncate">${tituloMostrar}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm font-black ${montoClass}">${signo}${formatoCLP(m.monto)}</span>
+            ${permitirEliminar ? `
+              <button type="button" onclick="eliminarMovimiento(${m.id})" aria-label="Eliminar registro" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-600 font-bold text-xs flex items-center justify-center">
+                ✕
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRecientesEnRegistro() {
+      const cont = document.getElementById('lista-recientes-registro');
+      const ultimos = appState.movimientos.slice(0, 3);
+      if (ultimos.length === 0) {
+        cont.innerHTML = '<p class="text-xs text-slate-400 text-center py-2">Sin movimientos registrados aún.</p>';
+        return;
+      }
+      cont.innerHTML = ultimos.map((m) => crearTarjetaMovimientoHTML(m, false)).join('');
+    }
+
+    function setFiltroHistorial(filtro) {
+      filtroActual = filtro;
+      ['todos', 'ganancia', 'perdida'].forEach((f) => {
+        const btn = document.getElementById('filtro-' + f);
+        if (f === filtro) {
+          btn.className = 'py-2 rounded-xl text-xs font-extrabold bg-emerald-800 text-white';
+        } else {
+          btn.className = 'py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100';
+        }
+      });
+      renderHistorialCompleto();
+    }
+
+    function renderHistorialCompleto() {
+      const cont = document.getElementById('lista-historial-completo');
+      const filtrados = appState.movimientos.filter((m) => {
+        if (filtroActual === 'todos') return true;
+        return m.tipo === filtroActual;
+      });
+
+      document.getElementById('contador-movimientos').textContent = `${filtrados.length} ${filtrados.length === 1 ? 'registro' : 'registros'}`;
+
+      if (filtrados.length === 0) {
+        cont.innerHTML = '<p class="text-xs text-slate-400 text-center py-5">No hay registros en esta categoría.</p>';
+        return;
+      }
+
+      cont.innerHTML = filtrados.map((m) => crearTarjetaMovimientoHTML(m, true)).join('');
+    }
+
+    async function eliminarMovimiento(id) {
+      appState.movimientos = appState.movimientos.filter((m) => m.id !== id);
+      await guardarEstado();
+      renderTodo();
+      mostrarToast('Registro eliminado');
+    }
+
+    // --- RESPALDO JSON ---
+    function copiarRespaldo() {
+      const code = JSON.stringify(appState);
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        mostrarToast('📋 Respaldo copiado al portapapeles');
+      } catch (e) {
+        mostrarToast('No se pudo copiar automáticamente');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function toggleBoxRestaurar() {
+      document.getElementById('box-restaurar').classList.toggle('hidden');
+    }
+
+    async function aplicarRespaldo() {
+      const raw = document.getElementById('input-respaldo').value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.movimientos)) throw new Error();
+        appState = {
+          movimientos: parsed.movimientos,
+          fondoVuelto: typeof parsed.fondoVuelto === 'number' && parsed.fondoVuelto >= 0 ? parsed.fondoVuelto : 0,
+          personas: typeof parsed.personas === 'number' && parsed.personas >= 1 ? parsed.personas : 2
+        };
+        document.getElementById('input-fondo').value = appState.fondoVuelto > 0 ? appState.fondoVuelto : '';
+        document.getElementById('input-personas').value = appState.personas;
+        await guardarEstado();
+        renderTodo();
+        document.getElementById('input-respaldo').value = '';
+        document.getElementById('box-restaurar').classList.add('hidden');
+        mostrarToast('✅ Datos restaurados');
+        switchTab('balance');
+      } catch (e) {
+        mostrarToast('❌ Código JSON inválido');
+      }
+    }
+
+    function renderTodo() {
+      renderBalance();
+      renderRecientesEnRegistro();
+      renderHistorialCompleto();
+    }
+
+    window.addEventListener('pagehide', guardarEstado);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') guardarEstado();
+    });
+
+    cargarEstado();
+  </script>
+</body>
+</html>
